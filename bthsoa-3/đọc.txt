@@ -1,0 +1,78 @@
+BÀI THỰC HÀNH SỐ 3 - DỊCH VỤ QUẢN LÝ SẢN PHẨM (PRODUCT MANAGEMENT)
+
+1. KIẾN TRÚC: 2 service chạy độc lập
+
+- Service bài 2 (Node/Express) - http://localhost:5000
+    server.js              khởi động service (lấy nguyên từ bài 2)
+    routes/auth.js         POST /login (cấp token), POST /auth (kiểm tra token)
+    routes/hello.js        GET /hello
+    middleware/authMiddleware.js
+    .env                   JWT_SECRET và PORT=5000
+
+- Product service (Spring Boot) - http://localhost:5001
+    src/main/java/com/example/bthsoa/
+        model/Product.java                  entity, ánh xạ bảng products
+        repository/ProductRepository.java   truy vấn dữ liệu (JpaRepository)
+        dto/ProductRequest.java             dữ liệu gửi lên + kiểm tra hợp lệ
+        controller/ProductController.java   5 API GET/GET/POST/PUT/DELETE
+        exception/                          xử lý lỗi 404, 400 trả JSON {"message": ...}
+        security/AuthInterceptor.java       xác thực qua service bài 2
+        config/WebConfig.java               gắn AuthInterceptor vào /products
+    src/main/resources/application.properties   cổng 5001, CSDL H2 riêng, auth.service.url
+    CSDL: data/bth-soa (H2, tự tạo bảng products khi chạy lần đầu)
+
+2. CÁCH XÁC THỰC (đề: "Xác thực qua service đã xây dựng ở bài thực hành số 2")
+
+Product service KHÔNG giữ JWT_SECRET và KHÔNG tự giải mã token.
+Mỗi request vào /products, AuthInterceptor lấy header Authorization rồi gọi
+POST http://localhost:5000/auth của service bài 2:
+    - /auth trả 200      -> cho đi tiếp vào controller
+    - /auth trả 401      -> trả 401 cho client
+    - service bài 2 tắt  -> trả 503
+    - không có header Authorization -> trả 401 luôn
+
+3. CÀI ĐẶT VÀ CHẠY
+
+Chép file .env của bài 2 vào thư mục project (JWT_SECRET=..., PORT=5000)
+
+npm install
+node server.js                  (cửa sổ 1 - service bài 2, cổng 5000)
+mvnw.cmd spring-boot:run        (cửa sổ 2 - Product service, cổng 5001)
+
+(hoặc chạy BthsoaApplication trong Eclipse / VS Code)
+Phải chạy service bài 2 TRƯỚC, nếu không mọi API /products sẽ trả 503.
+
+4. KIỂM TRA BẰNG POSTMAN
+
+Mở thư mục project trong Postman, bộ request nằm trong New Collection.
+
+Bước 1: POST http://localhost:5000/login
+    Body (raw, JSON):
+    {
+        "userName": "admin",
+        "password": "123456"
+    }
+    nhấn Send, copy token trong kết quả
+
+Bước 2: với từng request tới http://localhost:5001/products
+    vào Authorization, chọn Auth type là Bearer Token, dán token vào
+
+    POST   http://localhost:5001/products        -> 201 Created
+    Body (raw, JSON):
+    {
+        "name": "Laptop",
+        "description": "Laptop văn phòng 14 inch",
+        "price": 15990000,
+        "quantity": 10
+    }
+    GET    http://localhost:5001/products        -> 200, danh sách sản phẩm
+    GET    http://localhost:5001/products/1      -> 200, chi tiết sản phẩm (404 nếu không có)
+    PUT    http://localhost:5001/products/1      -> 200, Body như POST (đổi giá trị bất kỳ)
+    DELETE http://localhost:5001/products/1      -> 204, không có nội dung trả về
+
+Các trường hợp nên thử để chụp ảnh báo cáo (lưu vào thư mục Screenshot):
+    - Không có token                    -> 401 {"message": "Bạn chưa cung cấp token"}
+    - Token sai                         -> 401 {"message": "Token không hợp lệ hoặc đã hết hạn"}
+    - GET /products/999                 -> 404
+    - POST với price âm hoặc thiếu name -> 400 kèm danh sách lỗi
+    - Tắt service bài 2 rồi gọi         -> 503

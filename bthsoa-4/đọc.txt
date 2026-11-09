@@ -1,0 +1,51 @@
+KIẾN TRÚC:
+
+- Product service (Spring Boot, bài 3) - http://localhost:5001
+    server.js              khởi động service (lấy nguyên từ bài 2)
+    routes/auth.js         POST /login (cấp token), POST /auth (kiểm tra token)
+    .env                   JWT_SECRET và PORT=5000
+    Cung cấp thông tin sản phẩm (giá, tồn kho) để service đơn hàng kiểm tra.
+    CSDL riêng: data/bth-soa
+
+- Order service (Spring Boot, bài 4) - http://localhost:5002
+    src/main/java/com/example/bthsoa/
+        model/Order.java                    entity, ánh xạ bảng orders
+        model/OrderItem.java                entity, ánh xạ bảng order_items
+        repository/OrderRepository.java     truy vấn bảng orders (JpaRepository)
+        repository/OrderItemRepository.java truy vấn bảng order_items
+        client/ProductClient.java           gọi service sản phẩm (GET /products/{id})
+        dto/                                dữ liệu gửi lên + kiểm tra hợp lệ
+        service/OrderSupport.java           kiểm tra tồn kho, tính tổng tiền
+        controller/OrdersController.java    API /orders (5 API)
+        controller/OrderItemsController.java API /order_items (5 API)
+        exception/                          lỗi trả JSON {"message": ...}
+        security/AuthInterceptor.java       xác thực qua service bài 2
+        config/WebConfig.java               gắn AuthInterceptor vào /orders và /order_items
+    src/main/resources/application.properties
+        cổng 5002, CSDL H2 riêng (order-soa), auth.service.url, product.service.url
+    CSDL: data/order-soa (H2, tự tạo bảng orders và order_items khi chạy lần đầu)
+
+
+CÀI ĐẶT VÀ CHẠY
+
+Chép file .env của bài 2 vào thư mục bài 2 (JWT_SECRET=..., PORT=5000).
+
+Thứ tự chạy: phải chạy đủ ba service, theo đúng thứ tự:
+    -bthsoa-3:
+    node server.js                  (cửa sổ  terminal 1 - bài 2, cổng 5000)
+    mvnw.cmd spring-boot:run        (cửa sổ  terminal 2 - bài 3, cổng 5001)
+    ./mvnw spring-boot:run          (Nếu sử dụng Linux)
+
+    -bthsoa-4:
+    mvnw.cmd spring-boot:run        (cửa sổ  terminal 3 - bài 4, cổng 5002)
+    ./mvnw spring-boot:run          (Nếu sử dụng Linux)
+
+Nếu thiếu service bài 2 hoặc bài 2, mọi API của bài 4 sẽ trả 503.
+
+TEST TRÊN SWAGGER
+bài 2
+    http://localhost:5000/api-docs
+bài 3
+    http://localhost:5001/swagger-ui/index.html#
+bài 4
+    http://localhost:5002/swagger-ui/index.html#

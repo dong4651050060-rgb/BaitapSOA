@@ -1,0 +1,9 @@
+target/
+node_modules/
+*.db
+*.trace.db
+.idea/
+.vscode/
+.classpath
+.project
+.settings/
